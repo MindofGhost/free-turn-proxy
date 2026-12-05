@@ -13,6 +13,16 @@ import (
 
 const minimalJSON = `{"peer":"1.2.3.4:5000","vk":{"links":["https://vk.ru/call/join/CODE"]}}`
 
+func TestParseClientJSONAccountToken(t *testing.T) {
+	c, err := ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","vk":{"links":["CODE"],"token":" vk1.test-token "}}`), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.VK.Token != "vk1.test-token" {
+		t.Fatal("account token was not preserved and trimmed")
+	}
+}
+
 func TestParseClientJSONFillsDefaults(t *testing.T) {
 	c, err := ParseClientJSON([]byte(minimalJSON), "")
 	if err != nil {

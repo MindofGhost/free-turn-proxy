@@ -58,6 +58,7 @@ const (
 
 type VKOpts struct {
 	Links           []string
+	Token           string
 	StreamsPerCred  int
 	ManualCaptcha   bool
 	AutoCaptcha     bool

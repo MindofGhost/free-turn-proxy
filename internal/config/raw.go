@@ -21,6 +21,7 @@ type raw struct {
 	Provider string
 	Link     string
 	Links    string
+	VKToken  string
 
 	N              int
 	StreamsPerCred int
@@ -155,6 +156,7 @@ func assemble(r raw) (*Client, error) {
 		Provider: ProviderOpts{Name: r.Provider},
 		VK: VKOpts{
 			Links:           normalizeVKLinks(r.Links, r.Link),
+			Token:           strings.TrimSpace(r.VKToken),
 			StreamsPerCred:  r.StreamsPerCred,
 			ManualCaptcha:   r.ManualCaptcha,
 			AutoCaptcha:     r.AutoCaptcha,

@@ -66,6 +66,7 @@ func buildProvider(
 		newVK := func(link string) (provider.Provider, error) {
 			return vk.New(vk.Config{
 				Link:            link,
+				Token:           cfg.VK.Token,
 				Dialer:          dialer,
 				ManualOnly:      cfg.VK.ManualCaptcha || !cfg.VK.AutoCaptcha,
 				AdvancedCaptcha: cfg.VK.AdvancedCaptcha,

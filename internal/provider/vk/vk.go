@@ -18,6 +18,7 @@ import (
 
 type Config struct {
 	Link            string
+	Token           string
 	Dialer          net.Dialer
 	ManualOnly      bool
 	AdvancedCaptcha bool
@@ -51,6 +52,7 @@ func New(cfg Config, solver ManualSolverFunc) (*Provider, error) {
 	manualcaptcha.SetLogger(cfg.Log)
 	manualcaptcha.SetDebug(cfg.Debug)
 	auth := vkauth.New(vkauth.Config{
+		Token:           cfg.Token,
 		Credentials:     cfg.Credentials,
 		Dialer:          cfg.Dialer,
 		ManualOnly:      cfg.ManualOnly,

@@ -18,6 +18,7 @@ type credentialsState struct {
 
 type credentialsStore struct {
 	paths []string
+	scope string
 }
 
 // credMu serializes read-modify-write cycles for the process-wide credentials file.
@@ -34,7 +35,7 @@ func (s credentialsStore) load(cacheID int, link string, now time.Time) (TurnCre
 		if !ok {
 			continue
 		}
-		creds, ok := st.Entries[cacheKey(cacheID, link)]
+		creds, ok := st.Entries[s.key(cacheID, link)]
 		if ok && creds.Link == link && creds.ExpiresAt.After(now) && len(creds.ServerAddrs) > 0 {
 			return creds, true
 		}
@@ -50,7 +51,7 @@ func (s credentialsStore) save(cacheID int, creds TurnCredentials) bool {
 	defer credMu.Unlock()
 
 	st := s.read()
-	st.Entries[cacheKey(cacheID, creds.Link)] = creds
+	st.Entries[s.key(cacheID, creds.Link)] = creds
 	return s.write(st)
 }
 
@@ -62,7 +63,7 @@ func (s credentialsStore) drop(cacheID int, link string) bool {
 	defer credMu.Unlock()
 
 	st := s.read()
-	key := cacheKey(cacheID, link)
+	key := s.key(cacheID, link)
 	if _, ok := st.Entries[key]; !ok {
 		return false
 	}
@@ -100,4 +101,11 @@ func (s credentialsStore) write(st credentialsState) bool {
 
 func cacheKey(cacheID int, link string) string {
 	return strconv.Itoa(cacheID) + ":" + link
+}
+
+func (s credentialsStore) key(cacheID int, link string) string {
+	if s.scope != "" {
+		return s.scope + ":" + cacheKey(cacheID, link)
+	}
+	return cacheKey(cacheID, link)
 }

@@ -2,9 +2,11 @@ package vkauth
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,6 +21,7 @@ import (
 )
 
 type Config struct {
+	Token           string
 	Credentials     []VKCredentials
 	Dialer          net.Dialer
 	ManualOnly      bool
@@ -36,6 +39,7 @@ type Config struct {
 }
 
 type Client struct {
+	token           string
 	credentials     []VKCredentials
 	dialer          net.Dialer
 	manualOnly      bool
@@ -68,6 +72,7 @@ type tokenChainFn func(ctx context.Context, link string, streamID int, creds VKC
 
 func New(cfg Config) *Client {
 	c := &Client{
+		token:           strings.TrimSpace(cfg.Token),
 		credentials:     cfg.Credentials,
 		dialer:          cfg.Dialer,
 		manualOnly:      cfg.ManualOnly,
@@ -80,6 +85,11 @@ func New(cfg Config) *Client {
 		log:             cfg.Log,
 		store:           NewStore(cfg.StreamsPerCache),
 		creds:           credentialsStore{paths: cfg.CredentialPaths},
+	}
+	if c.token != "" {
+		// Keep account credentials separate from anonymous and other account caches.
+		hash := sha256.Sum256([]byte(c.token))
+		c.creds.scope = fmt.Sprintf("vk-token:%x", hash)
 	}
 	if len(c.credentials) == 0 {
 		c.credentials = DefaultCredentials
@@ -333,6 +343,9 @@ func (c *Client) fetch(ctx context.Context, link string, streamID int) (string, 
 	var lastErr error
 	burns := 0
 	jar := personanet.NewCookieJar()
+	if c.token != "" {
+		return c.tokenChain(ctx, link, streamID, VKCredentials{}, jar)
+	}
 	for i := 0; i < len(c.credentials); {
 		creds := c.credentials[i]
 		c.log.Debugf("[STREAM %d] [VK Auth] Trying credentials: client_id=%s", streamID, creds.ClientID)

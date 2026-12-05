@@ -22,6 +22,7 @@ func ClientArgs(c *Client) []string {
 
 	args = append(args, "-peer", c.Proxy.Peer)
 	addIf(len(c.VK.Links) > 0, "-links", strings.Join(c.VK.Links, ","))
+	addIf(c.VK.Token != "", "-vk-token", c.VK.Token)
 	addIf(c.Provider.Name != def.Provider.Name, "-provider", c.Provider.Name)
 	addIf(c.Proxy.Listen != def.Proxy.Listen, "-listen", c.Proxy.Listen)
 	addIf(c.TURN.Host != "", "-turn", c.TURN.Host)

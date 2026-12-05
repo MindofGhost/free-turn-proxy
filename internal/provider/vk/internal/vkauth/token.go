@@ -17,6 +17,11 @@ func (c *Client) getTokenChain(ctx context.Context, link string, streamID int, c
 	if err != nil {
 		return "", "", nil, fmt.Errorf("failed to initialize tls_client: %w", err)
 	}
+	if c.token != "" {
+		defer httpClient.CloseIdleConnections()
+		httpClient.SetFollowRedirect(false)
+		return c.getAccountTokenChain(ctx, httpClient, profile, link, streamID)
+	}
 
 	name := namegen.Generate()
 	escapedName := neturl.QueryEscape(name)

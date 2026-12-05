@@ -25,17 +25,20 @@ func (c *Client) fetchTurnCreds(
 	if err != nil {
 		return "", "", nil, err
 	}
+	return c.parseTurnCreds(resp, streamID)
+}
 
+func (c *Client) parseTurnCreds(resp map[string]any, streamID int) (user, pass string, addresses []string, err error) {
 	tsRaw, ok := resp["turn_server"].(map[string]any)
 	if !ok {
-		return "", "", nil, fmt.Errorf("missing turn_server in response: %v", resp)
+		return "", "", nil, fmt.Errorf("missing turn_server in response")
 	}
 	user, ok = tsRaw["username"].(string)
-	if !ok {
+	if !ok || user == "" {
 		return "", "", nil, fmt.Errorf("missing username in turn_server")
 	}
 	pass, ok = tsRaw["credential"].(string)
-	if !ok {
+	if !ok || pass == "" {
 		return "", "", nil, fmt.Errorf("missing credential in turn_server")
 	}
 	urlsRaw, ok := tsRaw["urls"].([]any)

@@ -51,6 +51,7 @@ type proxyJSON struct {
 
 type vkJSON struct {
 	Links           []string `json:"links"`
+	Token           string   `json:"token,omitempty"`
 	StreamsPerCred  int      `json:"streamsPerCred"`
 	ManualCaptcha   bool     `json:"manualCaptcha"`
 	AutoCaptcha     bool     `json:"autoCaptcha"`
@@ -169,6 +170,7 @@ func (j ClientJSON) toRaw() raw {
 
 		Provider: j.Provider,
 		Links:    strings.Join(j.VK.Links, ","),
+		VKToken:  j.VK.Token,
 
 		N:              j.TURN.N,
 		StreamsPerCred: j.VK.StreamsPerCred,
