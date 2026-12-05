@@ -35,15 +35,11 @@ func ProxyManualSolverWithActivity(show func(url string), hide func(), activity 
 			defer activity(false)
 		}
 
-		select {
-		case proxyManualGate <- struct{}{}:
-		case <-ctx.Done():
-			return "", ctx.Err()
-		}
-		defer func() { <-proxyManualGate }()
-		if err := ctx.Err(); err != nil {
+		unlock, err := lockCaptchaPage(ctx)
+		if err != nil {
 			return "", err
 		}
+		defer unlock()
 		if hide != nil {
 			defer hide()
 		}
@@ -52,8 +48,42 @@ func ProxyManualSolverWithActivity(show func(url string), hide func(), activity 
 	}
 }
 
+// lockCaptchaPage занимает локальную страницу капчи (порт 8765 один на процесс). С несколькими
+// -links у каждой ссылки свой провайдер и своя капча: без очереди второй провайдер получает
+// "bind: address already in use" и засчитывает это как проваленную ручную капчу.
+// Пока ждали, сессию могли свернуть или вышел таймаут ручной капчи - тогда страницу не
+// поднимаем, иначе пользователю покажется капча, которую уже никто не ждёт.
+func lockCaptchaPage(ctx context.Context) (unlock func(), err error) {
+	select {
+	case proxyManualGate <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	unlock = func() { <-proxyManualGate }
+	if err := ctx.Err(); err != nil {
+		unlock()
+		return nil, err
+	}
+	return unlock, nil
+}
+
 // ProxyPowCapture exposes the in-app browser to the automatic PoW capture flow.
 func ProxyPowCapture(show func(url string), hide func()) PowCaptureFunc {
+	return lockedPowCapture(func(ctx context.Context, redirectURI string, dialer net.Dialer, profile browserprofile.Profile) (string, error) {
+		if hide != nil {
+			defer hide()
+		}
+		return manualcaptcha.CapturePowViaProxyWithPresenter(ctx, redirectURI, dialer, profile, show)
+	})
+}
+
+// DefaultPowCapture - захват PoW для CLI: страница открывается в системном браузере, с той же
+// очередью и паузой после сбоя, что и у ProxyPowCapture.
+func DefaultPowCapture(ctx context.Context, redirectURI string, dialer net.Dialer, profile browserprofile.Profile) (string, error) {
+	return lockedPowCapture(manualcaptcha.CapturePowViaProxy)(ctx, redirectURI, dialer, profile)
+}
+
+func lockedPowCapture(capture PowCaptureFunc) PowCaptureFunc {
 	return func(ctx context.Context, redirectURI string, dialer net.Dialer, profile browserprofile.Profile) (string, error) {
 		if redirectURI == "" {
 			return "", fmt.Errorf("browser pow capture: no redirect_uri")
@@ -74,10 +104,10 @@ func ProxyPowCapture(show func(url string), hide func()) PowCaptureFunc {
 			return "", fmt.Errorf("browser pow capture already in progress")
 		}
 		defer func() { <-proxyManualGate }()
-		if hide != nil {
-			defer hide()
+		if err := ctx.Err(); err != nil {
+			return "", err
 		}
-		pow, err := manualcaptcha.CapturePowViaProxyWithPresenter(ctx, redirectURI, dialer, profile, show)
+		pow, err := capture(ctx, redirectURI, dialer, profile)
 		recordPowCaptureResult(err)
 		return pow, err
 	}

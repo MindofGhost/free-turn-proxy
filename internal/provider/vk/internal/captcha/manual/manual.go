@@ -452,8 +452,12 @@ func runCaptchaServerAndWait(ctx context.Context, handler http.Handler, captchaU
 		}
 	}()
 
-	if strings.Contains(logPrefix, "PoW capture") {
-		Log().Infof("%s: waiting for browser PoW computation", logPrefix)
+	powCapture := strings.Contains(logPrefix, "PoW capture")
+	if powCapture {
+		Log().Infof("%s: waiting for browser PoW computation at %s", logPrefix, captcha.SafeURL(captchaURL))
+		// Полный адрес (session_token в query) - только в -debug: для хоста, который открывает
+		// страницу сам (скрытый WebView приложения, запускающего CLI), а не браузером из present.
+		Log().Debugf("%s: browser PoW page %s", logPrefix, captchaURL)
 	} else {
 		Log().Warnf("%s: ACTION REQUIRED: manual captcha solving needed", logPrefix)
 		Log().Warnf("%s: if the browser did not open, go to %s", logPrefix, localCaptchaOrigin())
@@ -463,8 +467,15 @@ func runCaptchaServerAndWait(ctx context.Context, handler http.Handler, captchaU
 
 	select {
 	case key := <-keyCh:
+		if powCapture {
+			// Страницу можно закрывать: сервер останавливается следом.
+			Log().Infof("%s: browser PoW received", logPrefix)
+		}
 		return key, nil
 	case <-ctx.Done():
+		if powCapture {
+			Log().Infof("%s: browser PoW wait ended: %v", logPrefix, ctx.Err())
+		}
 		return "", ctx.Err()
 	}
 }
@@ -721,8 +732,7 @@ func solveViaProxy(ctx context.Context, redirectURI string, dialer net.Dialer, p
 				rewriteProxyRequest(req.Out, targetParsed)
 			},
 			ModifyResponse: func(res *http.Response) error {
-				// убираем security-заголовки, блокирующие cross-origin загрузку
-				// статики (JS/CSS) при проксировании.
+				// Remove security headers that block proxied cross-origin static assets.
 				for _, h := range []string{
 					"Content-Security-Policy",
 					"Content-Security-Policy-Report-Only",
@@ -736,7 +746,6 @@ func solveViaProxy(ctx context.Context, redirectURI string, dialer net.Dialer, p
 				} {
 					res.Header.Del(h)
 				}
-				// разрешаем cross-origin доступ к ресурсу
 				res.Header.Set("Access-Control-Allow-Origin", "*")
 
 				// captchaNotRobot.check идёт через /generic_proxy на api.vk.com/api.vk.ru.
@@ -752,7 +761,6 @@ func solveViaProxy(ctx context.Context, redirectURI string, dialer net.Dialer, p
 						}
 					}
 				}
-
 				return nil
 			},
 		}

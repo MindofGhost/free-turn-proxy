@@ -72,7 +72,9 @@ task clean          # удалить dist/, cover.out, cover.html
 ## Благодарности
 
 Огромное спасибо за вклад и идеи:
+- [@hackdiaz-dev](https://github.com/hackdiaz-dev) - апстрим проекта
 - [@cacggghp](https://github.com/cacggghp)
 - [@Moroka8](https://github.com/Moroka8)
 - [@alxmcp](https://github.com/alxmcp)
 - [@TheAirBlow](https://github.com/TheAirBlow)
+- [@1984Enjoyer](https://github.com/1984Enjoyer)
